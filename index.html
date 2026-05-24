@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wedding Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="auth.css" />
+  <!-- Firebase v9 compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <script src="firebase-config.js"></script>
+</head>
+<body>
+
+  <!-- App Loading Screen -->
+  <div id="appLoader">
+    <div class="loader-ring"></div>
+    <div class="loader-text">Loading your planner...</div>
+  </div>
+
+  <!-- Auth Overlay -->
+  <div id="authOverlay">
+    <div class="auth-card">
+      <div class="auth-hero">
+        <div class="auth-hero-icon">&#10047;</div>
+        <h2>Wedding Planner</h2>
+        <p>Your perfect day, beautifully organized</p>
+      </div>
+      <div class="auth-body">
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="tabSignIn">Sign In</button>
+          <button class="auth-tab" id="tabSignUp">Create Account</button>
+        </div>
+        <div id="authError" class="auth-error"></div>
+        <div class="auth-form-group" id="authNameGroup" style="display:none">
+          <label>Your Name</label>
+          <input type="text" id="authName" placeholder="e.g. Priya Sharma" autocomplete="name" />
+        </div>
+        <div class="auth-form-group">
+          <label>Email Address</label>
+          <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="auth-form-group">
+          <label>Password</label>
+          <input type="password" id="authPassword" placeholder="At least 6 characters" autocomplete="current-password" />
+        </div>
+        <button class="auth-btn-primary" id="authSubmitBtn">
+          <span id="authSubmitLbl">Sign In</span>
+        </button>
+        <div class="auth-divider">or continue with</div>
+        <button class="auth-btn-google" id="authGoogleBtn">
+          <svg class="google-icon" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+            <path fill="none" d="M0 0h48v48H0z"/>
+          </svg>
+          Sign in with Google
+        </button>
+      </div>
+      <div class="auth-skip">
+        <a href="#" id="skipLoginBtn">Just exploring? Browse as Guest &rarr;</a>
+      </div>
+      <div class="auth-footer">
+        By signing in you agree to keep your wedding data safe &#128149;
+      </div>
+    </div>
+  </div>
+
+  <!-- Guest Prompt Modal -->
+  <div class="modal-overlay" id="guestPromptModal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Sign In to Save</h2>
+        <button class="modal-close" id="closeGuestPrompt">&times;</button>
+      </div>
+      <div class="modal-body" style="text-align:center;padding:24px 28px">
+        <div style="font-size:36px;margin-bottom:12px">&#128274;</div>
+        <p style="font-size:14px;color:#374151;margin-bottom:6px;font-weight:600">You're browsing as a Guest</p>
+        <p style="font-size:13px;color:#6b7280">Create a free account or sign in to add and save your wedding data.</p>
+      </div>
+      <div class="modal-footer" style="justify-content:center;gap:12px">
+        <button class="btn btn-secondary" id="cancelGuestPrompt">Keep Exploring</button>
+        <button class="btn btn-primary" id="guestPromptSignIn">Sign In / Create Account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local Mode Banner (shown when Firebase is not configured) -->
+  <div id="localModeBanner" style="display:none;background:#fef9c3;border-bottom:1px solid #fde047;padding:8px 24px;font-size:12px;color:#713f12;text-align:center;">
+    &#128194; <strong>Local Mode</strong> — Data is saved in this browser only.
+    To sync across devices, fill in your Firebase credentials in <code>firebase-config.js</code>
+    (see <a href="SETUP.md" target="_blank" style="color:#92400e">SETUP.md</a>).
+  </div>
+
+  <!-- Guest Mode Banner -->
+  <div id="guestModeBanner" style="display:none;background:#ede9fe;border-bottom:1px solid #c4b5fd;padding:8px 24px;font-size:12px;color:#4c1d95;text-align:center;">
+    &#128100; <strong>Guest Mode</strong> — You're exploring with sample data. Changes won't be saved.
+    <a href="#" id="guestBannerSignIn" style="color:#6d28d9;font-weight:700;margin-left:8px">Sign in to save your own data &rarr;</a>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">&#10047;</span>
+        <div>
+          <h1>Wedding Planner</h1>
+          <p class="tagline">Your perfect day, beautifully organized</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="wedding-date-display" id="weddingDateDisplay">
+          <span class="date-label">Wedding Date</span>
+          <span class="date-value" id="weddingDateValue">Not set</span>
+        </div>
+        <button class="btn-icon" id="settingsBtn" title="Wedding Settings">&#9881;</button>
+        <div class="user-badge">
+          <div class="user-avatar" id="userAvatar"></div>
+          <span class="user-name" id="userName"></span>
+          <button class="btn-logout" id="logoutBtn">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Wedding Settings</h2>
+        <button class="modal-close" id="closeSettingsModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Wedding Date</label>
+          <input type="date" id="weddingDateInput" />
+        </div>
+        <div class="form-group">
+          <label>Couple Names</label>
+          <input type="text" id="coupleNames" placeholder="e.g. Sarah & Michael" />
+        </div>
+        <div class="form-group">
+          <label>Venue</label>
+          <input type="text" id="venueInput" placeholder="e.g. The Grand Ballroom" />
+        </div>
+        <div class="form-group">
+          <label>Total Wedding Budget (₹)</label>
+          <input type="number" id="totalBudgetInput" placeholder="e.g. 500000" min="0" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelSettings">Cancel</button>
+        <button class="btn btn-primary" id="saveSettings">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Countdown Banner -->
+  <div class="countdown-banner" id="countdownBanner">
+    <div class="countdown-inner">
+      <div class="countdown-item"><span id="cdDays">--</span><small>Days</small></div>
+      <div class="countdown-sep">:</div>
+      <div class="countdown-item"><span id="cdHours">--</span><small>Hours</small></div>
+      <div class="countdown-sep">:</div>
+      <div class="countdown-item"><span id="cdMins">--</span><small>Minutes</small></div>
+      <div class="countdown-sep">:</div>
+      <div class="countdown-item"><span id="cdSecs">--</span><small>Seconds</small></div>
+    </div>
+    <p class="countdown-label" id="countdownLabel">until the big day</p>
+  </div>
+
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-inner">
+      <button class="nav-tab active" data-tab="budget">
+        <span class="nav-icon">&#9881;</span> Budget
+      </button>
+      <button class="nav-tab" data-tab="guests">
+        <span class="nav-icon">&#128100;</span> Guests
+      </button>
+      <button class="nav-tab" data-tab="vendors">
+        <span class="nav-icon">&#127873;</span> Vendors
+      </button>
+      <button class="nav-tab" data-tab="reminders">
+        <span class="nav-icon">&#128276;</span> Reminders
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- ═══════════════════════════════ BUDGET TAB ═══════════════════════════════ -->
+    <section class="tab-content active" id="tab-budget">
+
+      <!-- Summary Cards -->
+      <div class="stats-grid">
+        <div class="stat-card stat-total">
+          <div class="stat-icon">&#128178;</div>
+          <div class="stat-body">
+            <div class="stat-label">Total Budget</div>
+            <div class="stat-value" id="statTotalBudget">$0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-spent">
+          <div class="stat-icon">&#128184;</div>
+          <div class="stat-body">
+            <div class="stat-label">Total Spent</div>
+            <div class="stat-value" id="statTotalSpent">$0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-remaining">
+          <div class="stat-icon">&#9989;</div>
+          <div class="stat-body">
+            <div class="stat-label">Remaining</div>
+            <div class="stat-value" id="statRemaining">$0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-percent">
+          <div class="stat-icon">&#128200;</div>
+          <div class="stat-body">
+            <div class="stat-label">Used</div>
+            <div class="stat-value" id="statPercent">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Budget Progress Bar -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Budget Overview</h2>
+          <button class="btn btn-primary btn-sm" id="addBudgetItemBtn">+ Add Item</button>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="budgetProgressBar"><span id="budgetProgressLabel">0%</span></div>
+        </div>
+        <div class="budget-legend">
+          <span class="legend-dot spent"></span> Spent &nbsp;&nbsp;
+          <span class="legend-dot remaining"></span> Remaining
+        </div>
+
+        <!-- Category Breakdown -->
+        <div class="category-breakdown" id="categoryBreakdown"></div>
+      </div>
+
+      <!-- Budget Items Table -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Budget Items</h2>
+          <div class="filter-row">
+            <select id="budgetCategoryFilter" class="select-sm">
+              <option value="">All Categories</option>
+            </select>
+            <button class="btn btn-export btn-sm" id="exportBudgetBtn">&#8681; Export Excel</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="budgetTable">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Category</th>
+                <th>Estimated</th>
+                <th>Actual</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="budgetTableBody">
+              <tr class="empty-row"><td colspan="6">No budget items yet. Click "+ Add Item" to get started.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════ GUESTS TAB ═══════════════════════════════ -->
+    <section class="tab-content" id="tab-guests">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon">&#128101;</div>
+          <div class="stat-body">
+            <div class="stat-label">Total Invited</div>
+            <div class="stat-value" id="guestTotal">0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-green">
+          <div class="stat-icon">&#9989;</div>
+          <div class="stat-body">
+            <div class="stat-label">Confirmed</div>
+            <div class="stat-value" id="guestConfirmed">0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-yellow">
+          <div class="stat-icon">&#8987;</div>
+          <div class="stat-body">
+            <div class="stat-label">Pending</div>
+            <div class="stat-value" id="guestPending">0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-red">
+          <div class="stat-icon">&#10060;</div>
+          <div class="stat-body">
+            <div class="stat-label">Declined</div>
+            <div class="stat-value" id="guestDeclined">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Guest List</h2>
+          <div class="card-actions">
+            <input type="text" id="guestSearch" placeholder="&#128269; Search guests..." class="search-input" />
+            <select id="guestFilter" class="select-sm">
+              <option value="">All</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="pending">Pending</option>
+              <option value="declined">Declined</option>
+            </select>
+            <button class="btn btn-export btn-sm" id="exportGuestsBtn">&#8681; Export Excel</button>
+            <button class="btn btn-primary btn-sm" id="addGuestBtn">+ Add Guest</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="guestTable">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Side</th>
+                <th>Meal</th>
+                <th>RSVP</th>
+                <th>+1</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="guestTableBody">
+              <tr class="empty-row"><td colspan="8">No guests yet. Click "+ Add Guest" to get started.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════ VENDORS TAB ═══════════════════════════════ -->
+    <section class="tab-content" id="tab-vendors">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon">&#127968;</div>
+          <div class="stat-body">
+            <div class="stat-label">Total Vendors</div>
+            <div class="stat-value" id="vendorTotal">0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-green">
+          <div class="stat-icon">&#128338;</div>
+          <div class="stat-body">
+            <div class="stat-label">Booked</div>
+            <div class="stat-value" id="vendorBooked">0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-yellow">
+          <div class="stat-icon">&#128203;</div>
+          <div class="stat-body">
+            <div class="stat-label">Contacted</div>
+            <div class="stat-value" id="vendorContacted">0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-spent">
+          <div class="stat-icon">&#128181;</div>
+          <div class="stat-body">
+            <div class="stat-label">Total Cost</div>
+            <div class="stat-value" id="vendorTotalCost">$0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Vendor Tracker</h2>
+          <div class="card-actions">
+            <select id="vendorFilter" class="select-sm">
+              <option value="">All Status</option>
+              <option value="booked">Booked</option>
+              <option value="contacted">Contacted</option>
+              <option value="considering">Considering</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <button class="btn btn-export btn-sm" id="exportVendorsBtn">&#8681; Export Excel</button>
+            <button class="btn btn-primary btn-sm" id="addVendorBtn">+ Add Vendor</button>
+          </div>
+        </div>
+        <div class="vendor-grid" id="vendorGrid">
+          <div class="empty-card">No vendors yet. Click "+ Add Vendor" to get started.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════ REMINDERS TAB ═══════════════════════════════ -->
+    <section class="tab-content" id="tab-reminders">
+      <div class="stats-grid">
+        <div class="stat-card stat-red">
+          <div class="stat-icon">&#128680;</div>
+          <div class="stat-body">
+            <div class="stat-label">Overdue</div>
+            <div class="stat-value" id="reminderOverdue">0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-yellow">
+          <div class="stat-icon">&#128276;</div>
+          <div class="stat-body">
+            <div class="stat-label">Upcoming</div>
+            <div class="stat-value" id="reminderUpcoming">0</div>
+          </div>
+        </div>
+        <div class="stat-card stat-green">
+          <div class="stat-icon">&#9989;</div>
+          <div class="stat-body">
+            <div class="stat-label">Completed</div>
+            <div class="stat-value" id="reminderCompleted">0</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">&#128197;</div>
+          <div class="stat-body">
+            <div class="stat-label">Total Tasks</div>
+            <div class="stat-value" id="reminderTotal">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Reminders & Tasks</h2>
+          <div class="card-actions">
+            <select id="reminderFilter" class="select-sm">
+              <option value="">All</option>
+              <option value="overdue">Overdue</option>
+              <option value="upcoming">Upcoming</option>
+              <option value="completed">Completed</option>
+            </select>
+            <button class="btn btn-primary btn-sm" id="addReminderBtn">+ Add Reminder</button>
+          </div>
+        </div>
+        <div class="reminder-list" id="reminderList">
+          <div class="empty-card">No reminders yet. Click "+ Add Reminder" to get started.</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══════════════ ADD BUDGET ITEM MODAL ═══════════════ -->
+  <div class="modal-overlay" id="budgetModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="budgetModalTitle">Add Budget Item</h2>
+        <button class="modal-close" id="closeBudgetModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Item Name *</label>
+          <input type="text" id="budgetItemName" placeholder="e.g. Floral Arrangements" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Category *</label>
+            <select id="budgetItemCategory">
+              <option value="">Select category</option>
+              <option value="Venue">Venue</option>
+              <option value="Catering">Catering</option>
+              <option value="Photography">Photography</option>
+              <option value="Videography">Videography</option>
+              <option value="Flowers & Decor">Flowers & Decor</option>
+              <option value="Music & Entertainment">Music & Entertainment</option>
+              <option value="Attire & Beauty">Attire & Beauty</option>
+              <option value="Transportation">Transportation</option>
+              <option value="Stationery">Stationery</option>
+              <option value="Honeymoon">Honeymoon</option>
+              <option value="Gifts & Favors">Gifts & Favors</option>
+              <option value="Officiant">Officiant</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="budgetItemStatus">
+              <option value="planned">Planned</option>
+              <option value="deposited">Deposited</option>
+              <option value="paid">Paid</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Estimated Cost (₹)</label>
+            <input type="number" id="budgetItemEstimated" placeholder="0.00" min="0" step="0.01" />
+          </div>
+          <div class="form-group">
+            <label>Actual Cost (₹)</label>
+            <input type="number" id="budgetItemActual" placeholder="0.00" min="0" step="0.01" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Notes</label>
+          <textarea id="budgetItemNotes" placeholder="Optional notes..." rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelBudgetItem">Cancel</button>
+        <button class="btn btn-primary" id="saveBudgetItem">Save Item</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ ADD GUEST MODAL ═══════════════ -->
+  <div class="modal-overlay" id="guestModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="guestModalTitle">Add Guest</h2>
+        <button class="modal-close" id="closeGuestModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>First Name *</label>
+            <input type="text" id="guestFirstName" placeholder="First name" />
+          </div>
+          <div class="form-group">
+            <label>Last Name *</label>
+            <input type="text" id="guestLastName" placeholder="Last name" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="guestEmail" placeholder="email@example.com" />
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <input type="tel" id="guestPhone" placeholder="+1 (555) 000-0000" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Side</label>
+            <select id="guestSide">
+              <option value="Bride">Bride's Side</option>
+              <option value="Groom">Groom's Side</option>
+              <option value="Both">Both</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Meal Preference</label>
+            <select id="guestMeal">
+              <option value="">Not set</option>
+              <option value="Chicken">Chicken</option>
+              <option value="Fish">Fish</option>
+              <option value="Vegetarian">Vegetarian</option>
+              <option value="Vegan">Vegan</option>
+              <option value="Kids Meal">Kids Meal</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>RSVP Status</label>
+            <select id="guestRsvp">
+              <option value="pending">Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="declined">Declined</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>+1 Guest?</label>
+            <select id="guestPlusOne">
+              <option value="no">No</option>
+              <option value="yes">Yes</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Notes / Dietary Restrictions</label>
+          <textarea id="guestNotes" placeholder="Any dietary restrictions or notes..." rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelGuest">Cancel</button>
+        <button class="btn btn-primary" id="saveGuest">Save Guest</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ ADD VENDOR MODAL ═══════════════ -->
+  <div class="modal-overlay" id="vendorModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="vendorModalTitle">Add Vendor</h2>
+        <button class="modal-close" id="closeVendorModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Vendor Name *</label>
+            <input type="text" id="vendorName" placeholder="e.g. Bloom & Blossom Florist" />
+          </div>
+          <div class="form-group">
+            <label>Category *</label>
+            <select id="vendorCategory">
+              <option value="">Select category</option>
+              <option value="Venue">Venue</option>
+              <option value="Catering">Catering</option>
+              <option value="Photography">Photography</option>
+              <option value="Videography">Videography</option>
+              <option value="Florist">Florist</option>
+              <option value="DJ / Band">DJ / Band</option>
+              <option value="Hair & Makeup">Hair & Makeup</option>
+              <option value="Wedding Cake">Wedding Cake</option>
+              <option value="Transportation">Transportation</option>
+              <option value="Officiant">Officiant</option>
+              <option value="Invitation Designer">Invitation Designer</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Contact Name</label>
+            <input type="text" id="vendorContact" placeholder="Contact person" />
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <input type="tel" id="vendorPhone" placeholder="+1 (555) 000-0000" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="vendorEmail" placeholder="vendor@example.com" />
+          </div>
+          <div class="form-group">
+            <label>Website</label>
+            <input type="url" id="vendorWebsite" placeholder="https://..." />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Quoted Price (₹)</label>
+            <input type="number" id="vendorPrice" placeholder="0.00" min="0" step="0.01" />
+          </div>
+          <div class="form-group">
+            <label>Deposit Paid (₹)</label>
+            <input type="number" id="vendorDeposit" placeholder="0.00" min="0" step="0.01" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Status</label>
+            <select id="vendorStatus">
+              <option value="considering">Considering</option>
+              <option value="contacted">Contacted</option>
+              <option value="booked">Booked</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Contract Signed?</label>
+            <select id="vendorContract">
+              <option value="no">No</option>
+              <option value="yes">Yes</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Notes</label>
+          <textarea id="vendorNotes" placeholder="Notes, package details, special requests..." rows="3"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelVendor">Cancel</button>
+        <button class="btn btn-primary" id="saveVendor">Save Vendor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ ADD REMINDER MODAL ═══════════════ -->
+  <div class="modal-overlay" id="reminderModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="reminderModalTitle">Add Reminder</h2>
+        <button class="modal-close" id="closeReminderModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Task Title *</label>
+          <input type="text" id="reminderTitle" placeholder="e.g. Send invitations to Aunt Mary" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Category</label>
+            <select id="reminderCategory">
+              <option value="Invitation">Invitation</option>
+              <option value="Venue">Venue</option>
+              <option value="Vendor">Vendor</option>
+              <option value="Attire">Attire</option>
+              <option value="Catering">Catering</option>
+              <option value="Travel">Travel</option>
+              <option value="Legal">Legal</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Priority</label>
+            <select id="reminderPriority">
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Due Date *</label>
+            <input type="date" id="reminderDueDate" />
+          </div>
+          <div class="form-group">
+            <label>Due Time</label>
+            <input type="time" id="reminderDueTime" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Notes</label>
+          <textarea id="reminderNotes" placeholder="Additional details..." rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelReminder">Cancel</button>
+        <button class="btn btn-primary" id="saveReminder">Save Reminder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Confirm Delete</h2>
+        <button class="modal-close" id="closeDeleteModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="deleteMessage">Are you sure you want to delete this item?</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="cancelDelete">Cancel</button>
+        <button class="btn btn-danger" id="confirmDelete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+  <script src="auth.js"></script>
+</body>
+</html>
